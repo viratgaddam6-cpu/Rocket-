@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desk Rocket: land it, then break it</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1822;--ink:#e9eef3;--dim:#93a4b5;--line:#2c3d4f;--ok:#6ea8ff;--no:#ff5a4a;--fire:#ffb347;--mint:#7be0c3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:3fr 2fr}
+header{grid-column:1/-1}h1{margin:0;font-size:1.6rem}p{margin:4px 0;color:var(--dim)}
+#count{font-size:1.3rem;color:var(--ink);font-variant-numeric:tabular-nums}
+canvas{width:100%;display:block;border-bottom:1px solid var(--line)}
+label{display:block;margin-bottom:10px}label span{display:flex;justify-content:space-between;gap:8px}
+input{width:100%;accent-color:var(--fire)}
+button{background:none;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 14px;margin:0 6px 6px 0;font:inherit;cursor:pointer}
+.key{display:inline-block;margin-right:12px}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Desk Rocket</h1><p>Designed by viratgaddam</p><p>Change the physics and see if the rocket still lands. Blue paths land, red ones miss.</p><p id="count" aria-live="polite"></p></header>
+<div>
+<canvas id="sky" aria-label="60 rocket landings seen from the side"></canvas>
+<p>What the controller is doing</p>
+<canvas id="dials"></canvas>
+<p><span class="key" style="color:var(--fire)">Engine power (%)</span><span class="key" style="color:var(--mint)">Engine tilt (°)</span><span class="key" style="color:var(--ink)">Rocket tilt (°)</span></p>
+</div>
+<div>
+<div id="sliders"></div>
+<button id="pause">Pause</button><button id="reset">Reset settings</button>
+<p>Things to try:</p><div id="tries"></div>
+</div>
+</main>
+<script>
+const Z=[[2.04092,-2.55567,0.4181,-0.56777,-0.45265,-0.2156],[-0.23193,-0.86521,3.323,0.22579,-0.35263,-0.28129],[-1.05515,-0.3908,0.48195,-0.23855,0.95776,-0.1998],[1.54582,0.54511,-0.50523,-0.18284,0.54053,1.93509],[-0.24356,1.00231,-0.88646,-0.29172,0.88254,0.58035],[0.6701,-2.82816,1.02131,-0.95964,-1.66862,0.27645],[-0.44477,-1.07641,0.02612,-0.05275,1.4056,0.74741],[1.11163,-0.20552,-0.9259,0.58406,0.58254,-0.21483],[0.22915,-2.49389,0.69012,0.49137,-1.63886,0.06135],[0.75722,-2.03417,-0.91449,0.70958,1.1564,-2.15801],[0.32802,-0.60922,1.59064,-1.19123,0.35453,-1.04841],[-0.02165,-0.37225,-1.71818,1.68183,0.75278,0.75356],[0.34923,-0.63925,-0.80024,-0.8002,1.37007,-1.46038],[-0.32124,0.22462,0.57535,-1.2491,-1.73001,-0.00441],[0.75706,0.21565,-0.31716,0.29323,-0.24334,0.81721],[0.13424,-0.11078,0.54336,0.22464,2.55003,1.49865],[-2.0395,-0.34032,-0.60861,0.53272,-2.27903,1.1745],[-1.30207,-0.97855,-0.80117,0.0433,0.64097,2.04789],[0.7675,0.15542,1.75993,0.74216,1.36855,-1.07768],[-0.81377,1.50495,0.65764,-0.30514,-0.45247,0.48466],[-0.93059,0.48127,2.46313,-0.24613,-0.55587,-1.17116],[0.52498,0.8508,0.00917,0.33258,0.11592,0.13865],[-0.26599,-0.45812,0.11148,-0.78317,-0.47643,-0.81912],[0.85311,-0.40658,-0.15387,0.81372,0.64477,1.69521],[0.85686,-0.48228,0.13469,0.83772,1.08325,1.03935],[1.60966,-0.28297,-0.14098,0.79935,-0.55137,2.16091],[2.17558,-0.02659,-0.38309,0.16705,0.73458,-0.58743],[-0.0168,1.61568,-0.6627,1.04616,-0.64386,-0.96063],[-1.19019,0.14635,1.03126,0.16431,0.62433,1.63217],[0.19516,-0.27506,-1.60824,0.75974,-1.75646,0.65268],[1.12678,-0.06777,-0.8232,0.35791,-0.56024,-0.18096],[-0.13455,-0.1888,-0.83244,-0.18913,-2.13834,-0.15733],[1.12026,1.26993,-1.95103,0.14492,-0.12636,-1.04672],[-0.46169,-1.7676,-0.26668,-0.14825,0.10643,-1.23123],[0.73546,-1.14583,-0.65886,-0.08034,-0.56593,1.74375],[-1.01058,-0.78811,-0.05747,2.29578,-0.17826,0.12748],[-0.04013,2.28066,-0.53152,0.7442,0.16044,0.6212],[1.76811,-0.12153,0.03416,-0.93498,-0.7297,0.56424],[0.75325,1.20897,0.71449,0.02846,0.83653,0.5936],[0.72607,1.2857,0.23457,-0.35621,0.71871,1.90072],[-0.09231,-0.1364,1.22302,-1.8372,0.36585,1.19226],[1.48898,0.53531,-0.54904,0.20414,-1.53449,-0.56557],[-0.8938,1.84457,-0.08157,0.99466,0.0439,-2.24148],[0.18985,-1.15095,-1.34741,0.36619,-0.64941,-1.69583],[0.86074,-0.47375,0.93477,1.52727,0.03252,-1.12968],[-0.02625,0.88106,0.26902,0.54726,-0.44334,0.30042],[-0.32561,-1.29225,-1.57221,-0.48196,-1.1076,-0.95875],[-0.10708,2.91413,0.92634,-0.63319,0.77801,0.3568],[1.10259,-0.77533,-3.05838,0.79406,-0.61726,1.48604],[-1.18135,1.54846,-1.0755,0.20339,1.44973,0.1145],[0.10242,0.83905,-0.80681,0.61064,0.57708,2.33271],[-0.91483,0.73569,-0.39716,0.28912,0.13258,1.16839],[-0.09228,-2.55211,-0.89011,1.53634,-0.68151,-0.70148],[0.57983,0.17799,-1.18687,0.66745,0.26011,0.75403],[1.73801,0.40987,-0.11689,-0.51883,-0.24483,0.85879],[1.07814,0.58068,1.3465,0.8141,-0.06294,-1.90934],[0.78908,0.16289,0.55643,-0.47162,-0.38048,-0.94239],[0.15839,-0.49249,-1.33185,-0.15331,1.44263,0.46192],[1.42949,1.42851,0.98078,0.78882,1.15565,0.54326],[-0.78003,1.49956,0.23118,2.02421,-2.04225,0.70541]], W=[[-0.6518,-0.1747,1.6637,0.6591,-1.6414,-0.0052,-0.6235,0.1486,-1.6082,0.2418,0.2354,1.5756,0.3166,0.5105,-1.4931,2.2527,-1.9156,1.1018,-0.3299,-0.8806,-0.6563,-0.672,0.3802,-0.1101,1.4826,-1.8296,-0.0031,-0.8921,0.7759,-2.1181,-0.3437,0.2102,-1.4843,0.9852,0.1787,1.0069,0.9592,-0.9799,-0.7978,-0.2033,0.748,0.851,-0.7097,-0.6072,-0.7978,-0.5842,-0.2379,-0.1318,2.0581,-0.5064,-0.2887,0.4586,-0.9531,-0.3686,0.0133,0.7741,-1.316,1.3715,-0.3525,0.1694],[0.8471,0.6608,1.0592,0.1732,-0.0196,0.3165,-0.9957,1.2142,-0.7754,-1.2602,2.0564,-0.1364,-1.1791,1.8523,-0.3297,1.0621,-0.8295,-0.2488,-1.6885,-1.9089,-0.9764,-0.078,0.798,2.4262,-1.0319,1.009,-0.6043,-0.1525,-1.4812,-1.479,-0.7785,-1.1931,-0.0036,-0.7025,1.2507,0.153,0.1652,1.1374,0.5181,-0.0373,-0.0907,-0.1209,1.0767,0.7831,0.3659,0.7988,-0.5445,0.511,-1.4123,1.3473,0.09,0.1834,0.5994,-0.0097,-0.2541,1.1898,0.1158,-0.9159,0.4396,-1.7051],[1.6555,-0.1711,0.0459,2.2578,2.1517,0.1158,0.6249,1.0902,1.682,-0.1311,0.1353,1.2246,0.2696,0.7545,0.6099,-1.1349,-0.8589,-2.6413,-0.2601,1.3388,-1.1092,1.2338,0.9995,-0.0548,-0.0076,0.0828,-0.8611,-0.2823,-0.0466,0.6119,0.7918,-0.7427,0.8257,-0.7779,-0.1689,0.3695,-0.0227,-0.127,0.2694,-0.5528,-0.6527,-0.2041,0.9613,-0.1017,1.9045,0.2143,-2.9744,-0.4396,1.665,0.0063,-0.4378,-0.8737,1.3238,1.0028,0.672,0.4281,1.4409,0.8212,-1.2298,0.7684],[0.1696,-0.1103,0.7634,0.0284,-2.9336,1.5574,1.0377,-0.1226,-0.3724,0.2266,-1.2844,0.3064,-0.2302,-0.353,-0.9231,-0.6786,1.1063,1.335,0.5028,-0.0455,-0.8779,0.7178,1.6109,-1.6145,1.1743,-2.1657,-0.34,0.3846,-1.365,-1.517,0.1857,0.8767,-0.4755,1.3439,-0.7799,1.7544,0.1204,0.2353,0.6149,0.321,1.8458,2.2065,0.5461,-0.1657,-1.1761,-0.7544,0.0092,-0.1013,-0.0437,0.005,0.4955,-1.3507,-1.0255,1.1219,0.8383,-0.5358,1.2953,-0.6764,-0.2518,-1.8255],[0.8471,-0.0088,1.0698,0.7093,0.0995,0.166,1.2021,-0.1548,-0.1423,0.0802,0.8187,0.9382,1.9345,-0.0589,1.2885,-0.6258,0.635,0.1597,1.7719,0.6483,-0.4074,0.6205,0.3898,-0.2723,-0.2491,-0.8977,2.8043,0.1829,1.0227,-1.117,-1.0369,-0.1039,-0.0993,0.8522,-0.9537,0.5901,1.5656,-0.8636,0.9605,-0.9099,0.397,0.4142,1.7883,-0.6398,0.2192,1.0945,-1.1212,0.0417,-0.8194,-0.6514,0.7324,0.751,2.6281,1.4275,1.3394,-0.1168,-0.2509,0.186,-2.2268,1.7048],[-0.6246,-1.0152,-0.4147,0.9169,1.2834,-0.3383,0.473,-0.0216,-0.9622,0.2027,0.0591,-1.5072,1.1298,-1.5432,0.2613,-1.0235,-0.7884,-0.6774,0.7292,-1.2307,-0.1677,1.5742,-0.6746,-0.0112,0.6842,-0.5637,0.4937,-0.643,0.7172,0.0794,-0.9195,1.4256,-0.0786,-0.2637,-0.9088,-0.4542,-0.0808,0.1873,1.1134,-1.3032,-0.3349,1.2105,0.1958,0.422,1.6067,0.351,0.4796,-0.0277,1.7807,1.0628,-0.7089,0.5604,-1.1366,1.0983,0.6821,-0.1502,-0.3929,-1.7868,0.771,-0.1105],[-0.3057,0.7285,-0.6602,-0.5831,-0.6915,-1.3512,2.4107,-0.1941,-0.3505,0.8996,-3.151,-0.0333,0.0092,-0.9763,0.4532,-2.0351,-0.0091,0.861,-2.2549,-1.4916,-0.2126,-0.0865,-0.729,0.2673,0.1379,-1.4635,-0.2243,-1.4088,-2.2177,-2.5605,0.8732,-0.2883,1.7932,-1.6309,-0.5253,0.1667,-0.3159,0.329,-0.0248,-0.7838,-2.4976,-1.1148,1.5595,0.6083,1.2234,-0.7364,-0.3381,-1.0198,0.2524,-0.0735,0.3204,1.6324,-0.9643,0.6115,-1.5281,0.98,-0.565,-0.1947,0.0145,1.525],[-0.1531,-0.6194,-1.3061,0.1544,-0.9767,-0.6251,-0.1472,0.5502,-0.837,0.5489,1.6493,-1.6116,1.2413,2.033,-0.712,0.4937,-1.4944,0.2201,-0.4457,0.1851,-1.0388,-0.9446,-0.5717,-0.8386,-0.7485,-0.3348,-1.2459,-0.2837,0.3418,-2.4558,0.0538,-0.8923,-1.2692,-1.4975,-1.0065,-0.9048,0.1833,-1.4268,0.8782,-0.9831,0.521,0.9276,-1.3804,0.9191,2.0439,-0.5718,0.4664,-0.2345,-0.0135,-0.2749,-0.5803,0.6553,0.8205,-0.0556,1.4651,1.0454,0.6645,-0.7531,1.8714,1.2943],[-2.1742,-1.1312,-0.4983,0.9204,1.2285,-0.303,0.2339,0.6868,-1.2836,0.584,-0.3122,0.1803,-0.0519,-1.1837,-0.9972,0.0403,0.1287,-0.2641,1.0624,-0.3588,-1.2175,-0.3457,-0.1753,-0.1311,1.1635,0.5108,1.0548,0.6244,-0.1639,1.039,-0.2587,0.2509,-0.9985,0.1047,-0.3205,0.3766,1.8219,2.3774,1.0257,-0.022,0.8333,0.2376,-0.5994,-0.0544,-0.2415,-0.5955,1.3895,-0.5313,-0.4879,0.7128,-0.6851,-1.1403,-0.8415,0.492,0.3866,0.3096,-0.4535,-0.9022,0.9185,-1.4342],[-0.2001,-1.3128,-0.393,-0.139,1.2422,-2.8529,1.3822,-0.8681,0.3128,0.8244,-0.745,-0.0674,0.5145,-0.1014,-0.7133,0.2128,0.1347,-1.4729,1.3858,0.2541,-2.3931,-0.8005,1.751,1.6197,0.3031,-1.6516,-0.2037,1.0941,0.4292,-0.2969,-0.6996,0.8632,-0.174,0.3626,0.5318,1.6802,0.2243,0.3001,-1.7465,1.1537,0.9306,0.0273,-2.2313,-0.5223,0.1171,2.14,0.632,0.8352,0.8617,1.3768,-1.0957,-0.8128,-1.1434,-0.2472,-0.3176,0.1386,-0.9912,0.1273,-0.821,2.1509],[-0.4972,2.5849,1.6687,-1.1673,0.9904,0.6395,-1.5063,0.64,-0.0604,0.379,-0.8245,-0.0325,0.4425,-0.1531,-0.5804,-0.1302,-0.9534,0.3704,-2.5364,1.5368,0.0907,0.5016,0.8826,-1.2177,2.3076,-1.0952,0.4941,0.3519,1.3408,0.0157,-1.3883,0.3488,-2.4476,-0.179,-0.4395,1.5836,-0.2608,-0.4322,-0.7405,-0.8402,-0.5383,0.6155,-1.3066,-0.1961,-1.4537,-0.1557,0.1741,-1.2265,-0.5656,0.1117,0.7782,0.9581,-0.1082,-0.9991,-1.627,0.7824,1.399,0.367,1.569,-0.4551],[-0.3935,1.5737,-1.0128,0.6056,0.3863,0.1529,1.7364,-0.883,-0.4308,-2.0989,-1.0532,-0.5164,-0.3907,-0.2053,0.299,-0.6718,-1.9897,0.1518,0.4219,-1.1679,-0.7918,1.768,1.0308,1.0926,0.6719,0.1462,-0.514,0.5739,-0.2007,-0.4439,-0.0125,-0.0822,0.8927,-0.966,2.5048,-1.0145,-0.4309,0.9476,-0.843,-0.4858,0.027,-2.9854,-0.5114,-0.9716,-0.2494,0.5014,0.6431,1.5115,1.4521,1.0407,-0.039,1.0512,-1.0008,-0.0958,1.4512,0.7986,-1.4054,-0.594,0.9151,0.6252],[1.0908,-1.7755,-1.2701,-0.2452,-0.9744,-0.0219,0.0234,0.3614,-0.1183,0.5812,0.8012,0.1718,-1.2135,1.3194,0.2383,0.4466,0.193,-1.6025,0.6033,-0.6402,-1.2091,1.3148,-0.2882,0.3101,0.9172,1.6491,-1.8068,-0.7302,0.6992,-0.6551,-3.267,0.1626,0.2444,0.8172,0.2489,-0.4266,0.233,-0.0174,-0.4913,0.2756,0.3758,-1.003,1.0516,0.8516,0.8102,-2.7475,0.1356,-0.1077,-0.9913,0.6014,-1.4985,1.2558,0.4044,-0.4936,1.449,0.4795,0.3513,-1.2969,0.5443,1.4316],[1.1229,-1.2871,1.4112,1.6249,0.8614,-0.3792,-1.5068,-0.9116,-0.5812,0.2752,0.5537,-0.752,-1.6557,-0.4257,-1.351,1.3268,-1.2588,0.4617,0.8068,-1.0158,0.9813,-0.1762,-0.8348,-0.9925,0.0697,1.0393,-1.9588,0.5727,-0.1998,-0.811,-0.155,-0.06,-0.1083,0.769,-0.9581,1.9421,0.8557,-0.6457,-1.9874,-0.0632,-0.4515,0.7116,0.6937,1.8975,-0.1611,0.7701,-0.4531,-0.4,1.5251,-0.1583,-0.1265,-0.373,0.3149,0.5886,-0.1308,-1.1635,0.3364,-0.8348,-0.3632,0.2157],[0.2511,-2.3411,1.7185,0.808,1.956,2.5442,-0.9484,-0.5719,0.2444,0.9373,-0.5268,-0.3314,1.0684,-0.9124,0.1944,1.0718,-0.29,0.7567,-0.1485,-1.6366,-0.5885,-0.2493,-0.3886,-0.0284,0.3413,0.2285,0.1127,-0.5083,-0.2987,-0.4582,-0.6788,1.294,-2.0083,0.1354,-1.7529,-0.7147,0.6885,-0.4083,1.2808,-1.0874,-0.436,-0.781,-0.1378,-0.4716,-0.5434,-0.0802,0.9382,-0.0279,-0.1291,-0.4854,-0.9108,-1.6593,-1.2641,-0.184,-2.1446,0.4311,-0.654,-1.1777,-0.7862,0.4209]], W0=[0.1257,-0.1321,0.6404,0.1049,-0.5357,0.3616,1.304,0.9471,-0.7037,-1.2654,-0.6233,0.0413,-2.325,-0.2188,-1.2459];
+const G=9.81,MASS=120e3,ARM=20,INERTIA=MASS*2500/12,WEAKEST=.25*MASS*G,DT=.01,DUR=13,LEVEL=2.4,N=Math.floor(DUR/DT)+1;
+const KNOBS=[['gravity','Gravity (Earth 9.8, Moon 1.6)',G,1.6,25],['wind','Wind gusts (m/s²)',0,0,10],['engine','Engine power',2.6,.8,4],['nozzle','Engine tilt limit (°)',15,1,30],['start_tilt','Tilt at start (°)',-28,-80,80],['follow','Controller: steering',1,0,5],['upright','Controller: tilt correction',3,0,12],['calm','Controller: spin control',2.4,0,8]];
+const clip=(x,a,b)=>Math.min(Math.max(x,a),b), rad=d=>d*Math.PI/180;
+function fly(s,start,gust){
+  const [fx,fy,vx0,vy0,t0,w0]=start;
+  let x=fx+ARM*Math.sin(t0),y=fy+ARM*Math.cos(t0),vx=vx0,vy=vy0,tilt=t0,spin=w0;
+  const p0=[x,y],v0=[vx0,vy0],d=[-x,ARM-y],strong=s.engine*MASS*G,far=rad(s.nozzle),out=[];
+  for(let i=0;i<N;i++){
+    const t=i*DT,q=t/DUR,pos=[],vel=[],acc=[];
+    for(let a=0;a<2;a++){
+      const a3=10*d[a]-6*v0[a]*DUR,a4=-15*d[a]+8*v0[a]*DUR,a5=6*d[a]-3*v0[a]*DUR;
+      pos[a]=p0[a]+v0[a]*t+a3*q**3+a4*q**4+a5*q**5;
+      vel[a]=v0[a]+(3*a3*q*q+4*a4*q**3+5*a5*q**4)/DUR;
+      acc[a]=(6*a3*q+12*a4*q*q+20*a5*q**3)/DUR**2;
+    }
+    const across=acc[0]+(.04*(pos[0]-x)+.4*(vel[0]-vx))*s.follow;
+    const up=Math.max(acc[1]+s.gravity+.8*(pos[1]-y)+1.6*(vel[1]-vy),3);
+    let l=clip((t-(DUR-LEVEL))/(LEVEL-.4),0,1);l=l*l*(3-2*l);
+    const lean=clip(Math.atan2(across,up),-.45,.45)*(1-l);
+    const thrust=clip(MASS*Math.hypot(across,up),Math.min(WEAKEST,strong),strong);
+    const noz=clip((s.upright*(tilt-lean)+s.calm*spin)*INERTIA/(ARM*thrust),-far,far);
+    out.push({x:x-ARM*Math.sin(tilt),y:y-ARM*Math.cos(tilt),vx,vy,tilt,thrust,noz});
+    let ax=thrust/MASS*Math.sin(tilt+noz),ay=thrust/MASS*Math.cos(tilt+noz)-s.gravity;
+    {const k=Math.min(Math.floor(t),W.length-2),f=t-k;ax+=s.wind*((gust<0?W0[k]:W[k][gust])*(1-f)+(gust<0?W0[k+1]:W[k+1][gust])*f);}
+    const sa=-ARM*thrust*Math.sin(noz)/INERTIA;
+    x+=DT*vx;y+=DT*vy;vx+=DT*ax;vy+=DT*ay;tilt+=DT*spin;spin+=DT*sa;
+  }
+  return out;
+}
+const landed=f=>{const e=f[N-1];return Math.abs(e.x)<10&&Math.abs(e.tilt)<rad(5)&&Math.hypot(e.vx,e.vy)<3};
+function run(s){
+  const base=[75,300,-8,-40,rad(s.start_tilt),0],spread=[9,6,2,2,rad(5),.02];
+  const flights=Z.map((z,k)=>fly(s,base.map((v,j)=>v+z[j]*spread[j]),k));
+  const main=fly(s,base,-1);
+  return {s,main,flights,ok:flights.map(landed)};
+}
+
+const $=id=>document.getElementById(id);
+let cfg,sim,frame=0,paused=false,dirty=true;
+const defaults=()=>Object.fromEntries(KNOBS.map(k=>[k[0],k[2]]));
+function sync(){KNOBS.forEach(([n])=>{$(n).value=cfg[n];$(n+'v').textContent=+cfg[n].toFixed(2)});dirty=true}
+KNOBS.forEach(([n,label,,lo,hi])=>{
+  $('sliders').insertAdjacentHTML('beforeend',`<label><span>${label}<b id="${n}v"></b></span><input type="range" id="${n}" min="${lo}" max="${hi}" step="0.01"></label>`);
+  $(n).oninput=e=>{cfg[n]=+e.target.value;sync()};
+});
+[['Windy','wind',2],['Moon gravity','gravity',1.6],['Weak engine','engine',1.5],['Stiff engine','nozzle',4],['No spin control','calm',0]].forEach(([name,n,v])=>{
+  const b=document.createElement('button');b.textContent=name;b.onclick=()=>{cfg=defaults();cfg[n]=v;sync()};$('tries').append(b);
+});
+$('reset').onclick=()=>{cfg=defaults();sync()};
+const toggle=()=>{paused=!paused;$('pause').textContent=paused?'Play':'Pause'};
+$('pause').onclick=toggle;
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}});
+
+function fit(c,ratio){
+  const w=c.clientWidth,h=w*ratio,d=devicePixelRatio||1;
+  if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return [g,w,h];
+}
+function line(g,pts,colour,width){g.strokeStyle=colour;g.lineWidth=width;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke()}
+const SHIP=[[-4.5,0],[-7,0],[-4.5,14],[-4.5,36],[0,50],[4.5,36],[4.5,14],[7,0]];
+function draw(){
+  const last=Math.floor(N/6),i=Math.min(Math.min(frame,last)*6,N-1),done=i===N-1;
+  let [g,w,h]=fit($('sky'),342/320);
+  const k=w/320,P=(x,y)=>[(x+160)*k,(330-y)*k];
+  line(g,[P(-160,0),P(160,0)],'#777',1);line(g,[P(-10,0),P(10,0)],'#fff',5);
+  g.globalAlpha=.6;
+  sim.flights.forEach((f,n)=>{const pts=[];for(let j=0;j<=i;j+=5)pts.push(P(f[j].x,f[j].y));line(g,pts,sim.ok[n]?'#6ea8ff':'#ff5a4a',.8)});
+  g.globalAlpha=1;
+  const m=sim.main[i],c=Math.cos(m.tilt),s=Math.sin(m.tilt),full=sim.s.engine*MASS*G;
+  if(!done){const reach=40*m.thrust/full,a=m.tilt+m.noz;line(g,[P(m.x,m.y),P(m.x-reach*Math.sin(a),m.y-reach*Math.cos(a))],'#ffb347',4)}
+  g.beginPath();SHIP.forEach(([u,v])=>g.lineTo(...P(m.x+u*c+v*s,m.y-u*s+v*c)));g.closePath();g.fillStyle='#fff';g.fill();g.strokeStyle='#000';g.lineWidth=1;g.stroke();
+  [g,w,h]=fit($('dials'),.45);
+  const Q=(j,v)=>[j/(N-1)*w,(105-v)/200*h];
+  line(g,[Q(0,0),Q(N-1,0)],'#2c3d4f',1);
+  [[p=>100*p.thrust/full,'#ffb347'],[p=>p.noz*180/Math.PI,'#7be0c3'],[p=>p.tilt*180/Math.PI,'#fff']].forEach(([get,col])=>line(g,sim.main.map((p,j)=>Q(j,get(p))),col,1.5));
+  line(g,[Q(i,105),Q(i,-95)],'#fff',.8);
+  g.fillStyle='#93a4b5';g.font='12px system-ui';g.fillText('100',2,Q(0,92)[1]);g.fillText('0',2,Q(0,3)[1]);g.fillText((i*DT).toFixed(1)+' s',w-36,h-4);
+  const text=done?`${sim.ok.filter(Boolean).length} of 60 landed`:'60 flights in the air';
+  if($('count').textContent!==text)$('count').textContent=text;
+}
+cfg=defaults();sync();
+let then=0;
+function tick(now){
+  requestAnimationFrame(tick);
+  if(now-then<40)return;then=now;
+  if(dirty){sim=run(cfg);frame=0;dirty=false}
+  draw();
+  if(!paused)frame=(frame+1)%(Math.floor(N/6)+1+25);
+}
+requestAnimationFrame(tick);
+</script>
+<div id="ar" hidden>
+  <video id="cam" playsinline muted></video>
+  <canvas id="gl"></canvas>
+  <div id="hud">
+    <p>Designed by viratgaddam</p>
+    <p id="msg"></p>
+    <label id="angleBox">Match your view: how far down the phone points <input id="angle" type="range" min="10" max="80" value="35"></label>
+    <button id="again">Fly again</button><button id="exit">Close camera</button>
+  </div>
+</div>
+<style>
+#ar{position:fixed;inset:0;z-index:9}#ar[hidden],#angleBox[hidden]{display:none}
+#cam,#gl{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#hud{position:absolute;left:0;right:0;bottom:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:#000a}
+#hud p{color:#fff}
+#go{font-size:1.1rem;margin-top:8px;background:var(--fire);color:#000}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const el=id=>document.getElementById(id), S=.005; // 50 m rocket = 25 cm on your table
+const go=document.createElement('button');go.id='go';go.textContent='Land it on my table';document.querySelector('header').append(go);
+let xrOK=false;navigator.xr?.isSessionSupported('immersive-ar').then(v=>xrOK=v).catch(()=>{});
+let R,scene,view,pad,rocket,flame,trail,reticle,session,hit,t0=null,open=false;
+
+function build(){
+  R=new THREE.WebGLRenderer({canvas:el('gl'),alpha:true,antialias:true});
+  R.setPixelRatio(Math.min(devicePixelRatio,2));R.xr.enabled=true;R.xr.setReferenceSpaceType('local');
+  scene=new THREE.Scene();view=new THREE.PerspectiveCamera(63,1,.01,20);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x334455,1.1));
+  const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(1,2,1.5);scene.add(sun);
+  const mat=(c,s=90)=>new THREE.MeshPhongMaterial({color:c,shininess:s,specular:0x99aabb,side:2});
+  const mesh=(g,m,y,p)=>{const o=new THREE.Mesh(g,m);o.position.y=y;p.add(o);return o};
+  const glow=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false});
+  pad=new THREE.Group();rocket=new THREE.Group();scene.add(pad);pad.add(rocket);pad.visible=false;
+  const ship=new THREE.Group();ship.scale.setScalar(S);rocket.add(ship);
+  const lathe=pts=>new THREE.LatheGeometry(pts.map(q=>new THREE.Vector2(...q)),40);
+  const white=mat(0xf2f5f8),black=mat(0x14181d,40),accent=mat(0xff5a1f);
+  mesh(lathe([[3.6,3],[4.2,6],[4.2,35],[3.9,39],[3.1,43],[1.9,47],[.8,49.3],[0,50]]),white,0,ship);
+  [[8,1.6,black],[31,.9,accent],[33,.4,accent]].forEach(([y,t,m])=>mesh(new THREE.CylinderGeometry(4.27,4.27,t,40,1,true),m,y,ship));
+  [37,29,26].forEach((y,n)=>mesh(new THREE.SphereGeometry(n?.7:1.2,16,12),mat(0x1d5f8f,200),y,ship).position.z=n?4:3.7);
+  mesh(lathe([[3.3,1],[2.2,3.2]]),black,0,ship);
+  const fin=new THREE.Shape([[3.8,17],[10,6],[10,2],[3.8,7]].map(q=>new THREE.Vector2(...q)));
+  const fg=new THREE.ExtrudeGeometry(fin,{depth:.5,bevelEnabled:false});fg.translate(0,0,-.25);
+  for(let n=0;n<4;n++){
+    const side=new THREE.Group();side.rotation.y=n*Math.PI/2+Math.PI/4;ship.add(side);
+    mesh(fg,accent,0,side);
+    const leg=mesh(new THREE.CylinderGeometry(.35,.35,7.6,8),black,3.4,side);leg.position.x=6.4;leg.rotation.z=.5;
+    mesh(new THREE.CylinderGeometry(1,1.2,.5,12),black,.25,side).position.x=8.2;
+  }
+  flame=new THREE.Group();flame.position.y=1.5;ship.add(flame);
+  [[2.6,1,0xff6a1a,.6],[1.7,.75,0xffc14d,.8],[.9,.45,0xbfe4ff,1]].forEach(([w,l,c,o])=>
+    mesh(new THREE.ConeGeometry(w,l,20,1,true),glow(c,o),-l/2,flame).rotation.x=Math.PI);
+  const ring=new THREE.RingGeometry(9*S,10*S,48);ring.rotateX(-Math.PI/2);
+  mesh(ring,new THREE.MeshBasicMaterial({color:0xffffff,side:2}),.001,pad);
+  trail=new THREE.Group();pad.add(trail);
+  reticle=new THREE.Mesh(ring.clone(),new THREE.MeshBasicMaterial({color:0x7be0c3,side:2}));
+  reticle.matrixAutoUpdate=false;reticle.visible=false;scene.add(reticle);
+}
+const DIR=[172,211,1,278,227,246,142,202,204,283,309,77,241,173,267,173,303,94,140,120,81,360,276,85,276,203,239,241,230,315,138,292,195,149,235,68,216,328,8,187,312,83,17,340,244,301,109,117,289,228,98,65,31,69,188,106,257,177,23,75], STEP=10;
+let from=0;
+// One thin tube for each test flight, built once and then revealed as time passes
+function makePaths(){
+  trail.children.slice().forEach(o=>{o.geometry.dispose();o.material.dispose();trail.remove(o)});
+  from=Math.max(0,sim.main.findIndex(p=>p.y<230));
+  sim.flights.forEach((f,n)=>{
+    const a=DIR[n]*Math.PI/180,pts=[];
+    for(let j=from;j<f.length;j+=STEP)pts.push(new THREE.Vector3(f[j].x*Math.cos(a)*S,Math.max(f[j].y,0)*S,f[j].x*Math.sin(a)*S));
+    const c=new THREE.CatmullRomCurve3(pts);c.getPointAt=c.getPoint;c.getTangentAt=c.getTangent;
+    const ok=sim.ok[n];
+    trail.add(new THREE.Mesh(new THREE.TubeGeometry(c,pts.length-1,.0011,4),
+      new THREE.MeshBasicMaterial({color:ok?0x4f9dff:0xff4a3a,transparent:true,opacity:ok?.75:.95})));
+  });
+}
+// Put the landing spot down, with the rocket arriving from the side you're facing across
+function place(point,cam){
+  const right=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0);
+  pad.position.copy(point);pad.rotation.y=Math.atan2(-right.z,right.x);pad.visible=true;t0=performance.now();makePaths();
+}
+function animate(now,frame){
+  if(hit&&frame){
+    const r=frame.getHitTestResults(hit)[0];
+    reticle.visible=!!r&&!pad.visible;
+    if(r){reticle.matrix.fromArray(r.getPose(R.xr.getReferenceSpace()).transform.matrix);
+      if(!pad.visible)el('msg').textContent='Tap to put the landing spot on the ring.'}
+  }
+  if(pad.visible){
+    const m=sim.main,first=Math.max(0,m.findIndex(p=>p.y<125));
+    const i=Math.min(first+Math.floor(Math.max(0,performance.now()-t0)/10),m.length-1),p=m[i],done=i===m.length-1;
+    rocket.position.set(p.x*S,Math.max(p.y,0)*S,0);rocket.rotation.z=-p.tilt;
+    flame.visible=!done;flame.rotation.z=-p.noz;
+    flame.scale.y=24*p.thrust/(sim.s.engine*120e3*9.81)*(.9+.2*Math.random());
+    const shown=Math.floor((i-from)/STEP);
+    trail.children.forEach(o=>o.geometry.setDrawRange(0,Math.max(0,shown)*24));
+    el('msg').textContent=done?(landed(m)?'Landed!':'Missed. Close the camera, change the settings and try again.'):'Coming in…'+(session?'':' Tap the table to move the spot.');
+  }
+  if(!session){
+    const w=el('ar').clientWidth,h=el('ar').clientHeight;R.setSize(w,h,false);view.aspect=w/h;view.updateProjectionMatrix();
+    view.position.set(0,.45,0);view.rotation.set(-el('angle').value*Math.PI/180,0,0);
+  }
+  R.render(scene,view);
+}
+function close(){
+  open=false;el('ar').hidden=true;R.setAnimationLoop(null);
+  el('cam').srcObject?.getTracks().forEach(t=>t.stop());el('cam').srcObject=null;
+  hit=null;const s=session;session=null;s?.end().catch(()=>{});
+}
+go.onclick=async()=>{
+  if(!window.THREE){go.textContent='3D library did not load. Open in a browser with internet.';return}
+  if(!R)build();
+  open=true;el('ar').hidden=false;pad.visible=reticle.visible=false;
+  if(xrOK){
+    try{await startAR();R.setAnimationLoop(animate);return}
+    catch(e){const s=session;session=null;hit=null;s?.end().catch(()=>{})}
+  }
+  await startPlain();
+};
+async function startAR(){
+  session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:el('ar')}});
+  el('cam').hidden=el('angleBox').hidden=true;
+  el('msg').textContent='Move your phone slowly over the table.';
+  session.addEventListener('end',()=>{if(open&&session){session=null;close()}});
+  session.addEventListener('select',()=>{if(reticle.visible)place(new THREE.Vector3().setFromMatrixPosition(reticle.matrix),R.xr.getCamera(view))});
+  await R.xr.setSession(session);
+  hit=await session.requestHitTestSource({space:await session.requestReferenceSpace('viewer')});
+}
+// Camera picture with the rocket drawn over it. It starts by itself, mid-screen; a tap moves the spot.
+async function startPlain(){
+  el('cam').hidden=el('angleBox').hidden=false;
+  try{
+    el('cam').srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    await el('cam').play();
+  }catch(e){
+    el('msg').textContent='No camera ('+e.name+'). Open the https link in Chrome or Safari and allow the camera.';
+    return;
+  }
+  const a=el('angle').value*Math.PI/180;
+  view.position.set(0,.45,0);view.rotation.set(-a,0,0);view.updateMatrixWorld();
+  place(new THREE.Vector3(0,0,-.45/Math.tan(a)),view);
+  R.setAnimationLoop(animate);
+}
+el('gl').onclick=e=>{
+  if(session)return;
+  const b=el('gl').getBoundingClientRect(),ray=new THREE.Raycaster(),pt=new THREE.Vector3();
+  view.updateMatrixWorld();
+  ray.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},view);
+  if(ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),pt))place(pt,view);
+};
+el('hud').addEventListener('beforexrselect',e=>e.preventDefault());
+el('again').onclick=()=>{t0=performance.now()};
+el('exit').onclick=close;
+})();
+</script>
+</body>
+</html>
